@@ -1,1 +1,8 @@
-{"cleanUrls":true,"regions":["sin1"]}
+{
+  "cleanUrls": true,
+  "regions": ["sin1"],
+  "headers": [
+    { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    { "source": "/(index.html|config.js)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+  ]
+}
