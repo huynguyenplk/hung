@@ -24,7 +24,7 @@ Mục đích: các TDV nhập doanh số trên điện thoại, quản trị xem
 4. Bấm **Triển khai**, sao chép **URL ứng dụng web**. Đây là đường link gửi cho các TDV, mở được trên điện thoại.
 
 ## Bước 5. Nối website trên Vercel với Google Sheet
-1. Trên GitHub, mở kho `sanofrance-doanh-so-tdv`, bấm file **config.js** → biểu tượng bút chì.
+1. Trên GitHub, mở kho `huynguyenplk/hung`, bấm file **config.js** → biểu tượng bút chì.
 2. Dán URL ứng dụng web ở Bước 4 vào giữa hai dấu nháy: `window.SF_API_URL = 'https://script.google.com/macros/s/.../exec';`
 3. Bấm **Commit changes**. Vercel tự cập nhật website sau khoảng 1 phút.
 4. Gửi link Vercel (dạng `https://....vercel.app`) cho các TDV. Link Apps Script ở Bước 4 cũng dùng được.
