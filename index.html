@@ -81,7 +81,7 @@ label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
 .team .card input[type=number]{width:90px}
 .mini td,.mini th{padding:5px 6px}
 .mini input{min-height:36px;padding:4px 6px;width:70px}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;display:none;z-index:9}
+.toast{pointer-events:none;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;display:none;z-index:9}
 textarea{width:100%;min-height:90px;font:13px monospace;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px}
 @media(max-width:600px){.big .n{font-size:40px}table{font-size:13px}}
 
@@ -131,6 +131,7 @@ textarea{width:100%;min-height:90px;font:13px monospace;border-radius:10px;borde
 .in tr.un td{background:var(--blue2)}
 [hidden]{display:none!important}
 nav button{flex:none}
+.sync{font-size:13px;opacity:.9;display:inline-flex;align-items:center;gap:6px}.sync::before{content:'';width:8px;height:8px;border-radius:50%;background:#5be38a}.sync.off::before{background:#ffb020}
 .in .sm{display:none;font-size:12px;color:var(--mut)}
 @media(max-width:600px){.in th:nth-child(2),.in th:nth-child(3),.in td:nth-child(2),.in td:nth-child(3){display:none}.in .sm{display:block}.in td input{width:96px}.in td input.nt{width:130px}.lg-tabs button{font-size:15px;padding:8px 6px;white-space:nowrap}.who{flex-wrap:wrap}}
 </style>
@@ -184,7 +185,7 @@ nav button{flex:none}
    </div>
    <div class="row" style="margin:0">
     <label style="color:#fff">Tháng xem báo cáo<select id="mSel"></select></label>
-    <div class="who"><span id="who"></span><button id="bOut">Đăng xuất</button></div>
+    <div class="who"><span id="sync" class="sync" hidden></span><span id="who"></span><button id="bOut">Đăng xuất</button></div>
    </div>
   </div>
   <nav id="nav" role="tablist">
@@ -201,7 +202,7 @@ nav button{flex:none}
 
 <main class="wrap">
  <div id="seedNote" class="warn" hidden></div>
- <div id="modeNoteLocal" class="warn" hidden>Đây là bản chạy trên một máy (dữ liệu lưu trong trình duyệt này). Để TDV nhập trên điện thoại và quản trị thấy cùng số liệu, hãy cài kho dữ liệu Google Sheets theo file HUONG_DAN_CAI_DAT.md.</div>
+ <div id="modeNoteLocal" class="warn" hidden>Đây là bản chạy thử trên một máy: dữ liệu chỉ lưu trong trình duyệt này. Bản trên Vercel (đã kết nối cơ sở dữ liệu) lưu online và đồng bộ cho mọi người.</div>
 
  <section class="v on" id="v-tong">
   <div class="hero">
@@ -384,8 +385,13 @@ function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';cl
 
 // ================= LỚP DỮ LIỆU =================
 // Chạy trong Google Apps Script -> dữ liệu dùng chung trên Google Sheet; ngược lại -> lưu trong trình duyệt
-const GAS=typeof google!=='undefined'&&google.script&&google.script.run;
-let SES=null,S=null;
+const GAS=false;
+let SES=null,S=null,lastSync=null,pollT=null,dirty=false;
+function showSync(on){const el=document.getElementById('sync');if(!el)return;el.hidden=!SHARED_();if(!lastSync)return;el.classList.toggle('off',!on);el.textContent=(on?'Trực tuyến · cập nhật ':'Mất kết nối · lần cuối ')+String(lastSync.getHours()).padStart(2,'0')+':'+String(lastSync.getMinutes()).padStart(2,'0')+':'+String(lastSync.getSeconds()).padStart(2,'0')}
+const SHARED_=()=>typeof SHARED!=='undefined'&&SHARED;
+const busy=()=>{const a=document.activeElement;return a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&a.id!=='mSel'&&!a.closest('#login')};
+async function poll(){if(!SES||!S||document.hidden)return;try{const v=await call('ver',SES.token);if(v!==S.ver){if(busy())return;await reload()}else{lastSync=new Date();showSync(true)}}catch(e){showSync(false);if(/hết hạn/.test(e.message||''))logout()}}
+function startPoll(){if(!SHARED_()||pollT)return;pollT=setInterval(poll,8000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});window.addEventListener('focus',poll)}
 const gs=(fn,...a)=>new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(e=>rej(new Error(e&&e.message||e)))[fn](...a));
 let L=null;
 const hh=s=>'h:'+btoa(unescape(encodeURIComponent('sf|'+s)));
@@ -422,7 +428,7 @@ const LOCAL={
  async reset(id){lAdm();delete L.pw[id];lSave()},
  restore(o){lAdm();L={...o,pw:L.pw};lSave()}
 };
-const API_URL=(typeof window.SF_API_URL==='string'&&/^https:\/\/script\.google\.com\//.test(window.SF_API_URL))?window.SF_API_URL:'';
+const API_URL=(()=>{const u=window.SF_API_URL;if(typeof u!=='string'||!u)return'';if(u.startsWith('/'))return /^https?:$/.test(location.protocol)?u:'';return /^https:\/\//.test(u)?u:''})();
 const rpc=async(fn,...args)=>{let r;try{r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args})})}catch(e){throw new Error('Không kết nối được máy chủ dữ liệu. Kiểm tra mạng.')}
  const j=await r.json();if(!j.ok)throw new Error(j.error||'Lỗi máy chủ');return j.data};
 const call=GAS?gs:rpc;
@@ -439,7 +445,7 @@ const API=(GAS||API_URL)?{
 }:LOCAL;
 const SHARED=!!(GAS||API_URL);
 const isAdm=()=>SES&&SES.role==='admin';
-async function reload(){S=await API.getAll();S.entries.forEach(e=>{e.amt=+e.amt||0;if(!e.kind)e.kind='ngay'});render()}
+async function reload(){S=await API.getAll();lastSync=new Date();showSync(true);S.entries.forEach(e=>{e.amt=+e.amt||0;if(!e.kind)e.kind='ngay'});render()}
 async function act(fn,ok){try{toast('Đang lưu…');await fn();await reload();if(ok)toast(ok)}catch(e){toast(e.message||String(e));if(/hết hạn/.test(e.message||''))logout()}}
 
 // ================= TÍNH TOÁN =================
@@ -565,7 +571,7 @@ function vThang(){
 let inKind='ngay';
 function inKey(){const tdv=$('#inTdv').value;const date=inKind==='ngay'?$('#inDate').value:$('#inMon').value+'-01';return{tdv,date,kind:inKind}}
 function fillIn(){
- const k=inKey(),t=T(k.tdv);if(!t||!k.date)return;
+ dirty=false;const k=inKey(),t=T(k.tdv);if(!t||!k.date)return;
  const ex=S.entries.filter(e=>e.tdv===k.tdv&&e.date===k.date&&e.kind===k.kind);
  const get=a=>ex.filter(e=>e.area===a);
  const val=a=>{const r=get(a);return r.length?+r.reduce((s,e)=>s+e.amt,0).toFixed(3):''};
@@ -584,7 +590,7 @@ function vNhap(){
  $('#inTdv').disabled=!isAdm();
  if(!$('#inDate').value)$('#inDate').value=ymd(new Date());
  const ms=months();$('#inMon').innerHTML=ms.map(k=>`<option value="${k}">${mLab(k)}</option>`).join('');$('#inMon').value=M;
- fillIn();
+ if(!dirty)fillIn();
  const ft=$('#fTdv').value;
  $('#fTdv').innerHTML=(isAdm()?'<option value="">Tất cả TDV</option>':'')+S.tdv.filter(t=>isAdm()||t.id===SES.tdv).map(t=>`<option value="${t.id}">${esc(t.short)}</option>`).join('');
  if(ft&&[...$('#fTdv').options].some(o=>o.value===ft))$('#fTdv').value=ft;
@@ -693,7 +699,7 @@ let lgRole='tdv';
 $('#lgSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;lgRole=b.dataset.r;for(const x of $('#lgSeg').children)x.setAttribute('aria-pressed',x===b);
  $('#lgUserL').hidden=lgRole==='admin';$('#lgRem').parentElement.hidden=lgRole==='admin';$('#lgHint').textContent=lgRole==='admin'?'Tài khoản quản trị chỉ cần nhập mật khẩu.':'Lần đầu đăng nhập: mật khẩu chính là số điện thoại. Sau đó có thể đổi trong mục "Tài khoản".';(lgRole==='admin'?$('#lgPass'):$('#lgUser')).focus();$('#lgErr').textContent=''});
 $('#lgForm').addEventListener('submit',async e=>{e.preventDefault();$('#lgErr').textContent='';$('#lgBtn').disabled=true;$('#lgBtn').textContent='Đang đăng nhập…';
- try{SES=await API.login(lgRole,$('#lgUser').value,$('#lgPass').value);saveSes();try{if(lgRole==='tdv'){if($('#lgRem').checked)localStorage.setItem('sf_phone',$('#lgUser').value);else localStorage.removeItem('sf_phone')}}catch(_){}await reload();$('#login').hidden=true;show(SES.role==='admin'?'tong':'nhap')}
+ try{SES=await API.login(lgRole,$('#lgUser').value,$('#lgPass').value);saveSes();try{if(lgRole==='tdv'){if($('#lgRem').checked)localStorage.setItem('sf_phone',$('#lgUser').value);else localStorage.removeItem('sf_phone')}}catch(_){}await reload();$('#login').hidden=true;show(SES.role==='admin'?'tong':'nhap');startPoll()}
  catch(err){$('#lgErr').textContent=err.message||String(err);SES=null}
  $('#lgBtn').disabled=false;$('#lgBtn').textContent='Đăng nhập'});
 $('#bOut').addEventListener('click',logout);
@@ -706,11 +712,11 @@ $('#dbChips').addEventListener('click',e=>{const b=e.target.closest('[data-t]');
 $('#inSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;inKind=b.dataset.k;for(const x of $('#inSeg').children)x.setAttribute('aria-pressed',x===b);$('#inDateL').hidden=inKind!=='ngay';$('#inMonL').hidden=inKind==='ngay';fillIn()});
 ['#inDate','#inTdv'].forEach(s=>$(s).addEventListener('change',fillIn));
 $('#inMon').addEventListener('change',e=>{M=e.target.value;render()});
-$('#tIn').addEventListener('input',inSum);
+$('#tIn').addEventListener('input',()=>{dirty=true;inSum()});
 $('#inSave').addEventListener('click',()=>{const k=inKey();if(!k.date){toast('Chọn ngày trước');return}
  const rows=[];document.querySelectorAll('#tIn [data-a]').forEach(i=>{const v=parseFloat(i.value);const n=[...document.querySelectorAll('#tIn [data-n]')].find(x=>x.dataset.n===i.dataset.a)?.value.trim()||'';if(!isNaN(v)&&v>0)rows.push({area:i.dataset.a,amt:v,note:n})});
  if(rows.some(r=>r.amt>=100000)){toast('Doanh số nhập theo đơn vị triệu đồng (ví dụ 1,25 = 1.250.000đ)');return}
- M=ymOf(k.date);act(()=>API.saveBatch({...k,rows}),rows.length?'Đã lưu '+fmt(rows.reduce((a,r)=>a+r.amt,0),3)+' triệu':'Đã xóa số liệu của '+(k.kind==='ngay'?'ngày':'tháng')+' này')});
+ M=ymOf(k.date);dirty=false;act(()=>API.saveBatch({...k,rows}),rows.length?'Đã lưu '+fmt(rows.reduce((a,r)=>a+r.amt,0),3)+' triệu':'Đã xóa số liệu của '+(k.kind==='ngay'?'ngày':'tháng')+' này')});
 $('#fTdv').addEventListener('change',vNhap);
 $('#tEnt').addEventListener('click',e=>{const d=e.target.dataset.del;if(d)act(()=>API.del(d),'Đã xóa')});
 $('#tWkT').addEventListener('change',e=>{const i=e.target;if(!i.dataset.wt)return;S.wt[M]=S.wt[M]||{};const a=S.wt[M][i.dataset.wt]=S.wt[M][i.dataset.wt]||[];a[+i.dataset.i]=i.value===''?null:+i.value;act(()=>API.saveCfg(),'Đã lưu mục tiêu tuần')});
@@ -738,7 +744,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',render);
 new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 
 (async()=>{try{SES=JSON.parse(sessionStorage.getItem('sf_ses'))}catch(_){SES=null}
- if(SES){try{await reload();$('#login').hidden=true;show(SES.role==='admin'?'tong':'nhap')}catch(_){logout()}}})();
+ if(SES){try{await reload();$('#login').hidden=true;show(SES.role==='admin'?'tong':'nhap');startPoll()}catch(_){logout()}}})();
 }
 </script>
 </body>

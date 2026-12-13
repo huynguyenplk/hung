@@ -1,56 +1,57 @@
-# Hướng dẫn cài website Doanh số TDV Sanofrance lên Google (miễn phí)
+# Hướng dẫn đưa website Doanh số TDV lên mạng (Vercel + cơ sở dữ liệu online)
 
-Mục đích: các TDV nhập doanh số trên điện thoại, quản trị xem được cùng một bộ số liệu. Dữ liệu nằm trong một file Google Sheets của anh/chị.
+Website gồm 2 phần, đều chạy trên Vercel:
+- **Trang web** (`index.html`): giao diện cho TDV và quản trị.
+- **Máy chủ dữ liệu** (`api/rpc.js`) + **cơ sở dữ liệu Postgres (Neon)**: lưu số liệu online 24/24. Khi một người nhập, máy của những người khác tự cập nhật trong khoảng 8 giây, không cần tải lại trang.
 
-## Bước 1. Tạo Google Sheet
-1. Vào https://sheets.google.com và đăng nhập bằng tài khoản Google của anh/chị (tài khoản quản lý).
-2. Tạo bảng tính trống, đặt tên ví dụ **Doanh so TDV Sanofrance**.
+## Bước 1. Đưa mã lên Vercel (làm 1 lần)
+1. Vào https://vercel.com/new và đăng nhập bằng tài khoản GitHub.
+2. Ở dòng kho **hung**, bấm **Import**. Nếu không thấy kho này, bấm "Adjust GitHub App Permissions" để cho Vercel truy cập.
+3. Giữ nguyên thiết lập (Framework Preset: Other), bấm **Deploy**.
 
-## Bước 2. Dán mã
-1. Trong bảng tính, chọn menu **Tiện ích mở rộng → Apps Script**.
-2. Ở file **Code.gs**: xóa hết nội dung có sẵn, dán toàn bộ nội dung file `google-apps-script/Code.gs`.
-3. Bấm dấu **+** cạnh "Tệp" → **HTML**, đặt tên đúng là `Index` (không gõ đuôi .html). Xóa nội dung có sẵn, dán toàn bộ file `google-apps-script/Index.html`.
-4. Bấm biểu tượng **Lưu**.
+## Bước 2. Tạo cơ sở dữ liệu (làm 1 lần, miễn phí)
+1. Mở dự án vừa tạo trên Vercel, chọn thẻ **Storage**.
+2. Bấm **Create Database**, chọn **Neon (Serverless Postgres)**, rồi bấm **Continue**.
+3. Chọn khu vực **Singapore** cho nhanh, gói **Free**, rồi bấm **Create**.
+4. Ở bước "Connect", tích chọn cả Production, Preview và Development, rồi bấm **Connect**. Vercel sẽ tự thêm biến `DATABASE_URL`.
+5. Vào thẻ **Deployments**, bấm dấu **⋯** ở bản mới nhất, chọn **Redeploy**.
+6. Mở link `https://....vercel.app` và đăng nhập **Quản trị** bằng mật khẩu **123**. Lần chạy đầu, hệ thống tự tạo bảng dữ liệu và nạp số liệu T10–T11. Góc trên hiện chấm xanh **"Trực tuyến"** là đã kết nối thành công.
 
-## Bước 3. Chạy khởi tạo (1 lần)
-1. Ở thanh trên cùng, chọn hàm **setup**, bấm **Chạy**.
-2. Google hỏi cấp quyền: chọn tài khoản → "Nâng cao" → "Đi tới dự án (không an toàn)" → **Cho phép**. (Đây là mã của chính anh/chị nên Google cảnh báo như vậy.)
-3. Quay lại bảng tính sẽ thấy các trang: DoanhSo, CauHinh, Avatar, MatKhau. Số liệu T10–T11 đã được nạp sẵn.
+> Nếu khi đăng nhập web báo "Máy chủ chưa kết nối cơ sở dữ liệu", xem lại bước 2.4 và 2.5.
 
-## Bước 4. Xuất bản thành trang web
-1. Bấm **Triển khai → Tác vụ triển khai mới**.
-2. Bánh răng "Chọn loại" → **Ứng dụng web**.
-3. "Thực thi dưới dạng": **Tôi**. "Người có quyền truy cập": **Bất kỳ ai**.
-4. Bấm **Triển khai**, sao chép **URL ứng dụng web**. Đây là đường link gửi cho các TDV, mở được trên điện thoại.
+## Bước 3. Cấp tài khoản cho TDV
+1. Vào **Tài khoản** để đổi mật khẩu quản trị ngay, vì 123 rất dễ đoán.
+2. Vào **Đội ngũ & chỉ tiêu** và nhập **số điện thoại** của từng TDV.
+3. TDV đăng nhập bằng số điện thoại, mật khẩu ban đầu cũng là số điện thoại, sau đó tự đổi trong mục **Tài khoản**.
+4. TDV quên mật khẩu thì quản trị bấm **Đặt lại mật khẩu**, mật khẩu quay về số điện thoại.
 
-## Bước 5. Nối website trên Vercel với Google Sheet
-1. Trên GitHub, mở kho `huynguyenplk/hung`, bấm file **config.js** → biểu tượng bút chì.
-2. Dán URL ứng dụng web ở Bước 4 vào giữa hai dấu nháy: `window.SF_API_URL = 'https://script.google.com/macros/s/.../exec';`
-3. Bấm **Commit changes**. Vercel tự cập nhật website sau khoảng 1 phút.
-4. Gửi link Vercel (dạng `https://....vercel.app`) cho các TDV. Link Apps Script ở Bước 4 cũng dùng được.
-
-## Bước 6. Cấp tài khoản cho TDV
-1. Mở link, chọn **Quản trị**, nhập mật khẩu **123**.
-2. Vào **Tài khoản** → đổi mật khẩu quản trị ngay (123 rất dễ đoán).
-3. Vào **Đội ngũ & chỉ tiêu** → nhập **số điện thoại** của từng TDV.
-4. TDV đăng nhập bằng số điện thoại, mật khẩu ban đầu cũng là số điện thoại. TDV tự đổi mật khẩu trong mục **Tài khoản**.
-5. Nếu TDV quên mật khẩu: quản trị bấm **Đặt lại mật khẩu**, mật khẩu sẽ quay về số điện thoại.
+## Bước 4. Gắn tên miền riêng (sau khi mua tên miền)
+1. Trên Vercel: dự án, chọn **Settings → Domains**, gõ tên miền (ví dụ `doanhso-sanofrance.vn`), bấm **Add**.
+2. Vercel sẽ hiện các bản ghi DNS cần tạo, thường gồm:
+   - Bản ghi **A**, tên `@`, giá trị `76.76.21.21`
+   - Bản ghi **CNAME**, tên `www`, giá trị `cname.vercel-dns.com`
+   **Luôn làm theo đúng giá trị Vercel hiển thị**, vì giá trị có thể khác theo từng thời điểm.
+3. Đăng nhập trang quản lý tên miền nơi anh/chị mua (Mắt Bão, PA Vietnam, Tenten, Nhân Hòa, GoDaddy...). Vào mục **Quản lý DNS** và thêm đúng các bản ghi trên.
+4. Chờ từ 5 phút đến vài giờ. Khi Vercel báo **Valid Configuration** là xong, HTTPS (ổ khóa) được cấp tự động.
 
 ## Phân quyền
 | Việc | TDV | Quản trị |
 |---|---|---|
-| Xem các báo cáo, biểu đồ của cả đội | Có | Có |
+| Xem báo cáo, biểu đồ của cả đội | Có | Có |
 | Nhập doanh số theo ngày / cả tháng | Chỉ của mình | Cho mọi TDV |
 | Xóa dòng đã nhập | Chỉ của mình | Tất cả |
-| Nhập Excel, xuất Excel, mục tiêu tuần | Không | Có |
+| Nhập/xuất Excel, mục tiêu tuần | Không | Có |
 | Đổi chỉ tiêu, tỉ trọng huyện, số điện thoại | Không | Có |
 | Đổi ảnh đại diện | Của mình | Của mọi TDV |
-| Đổi mật khẩu | Của mình | Của mình, đặt lại cho TDV |
+| Đổi mật khẩu | Của mình | Của mình + đặt lại cho TDV |
+
+## An toàn dữ liệu
+- Mật khẩu được mã hóa một chiều (scrypt), không ai đọc được, kể cả người quản trị cơ sở dữ liệu.
+- Phiên đăng nhập có chữ ký số, hết hạn sau 12 giờ.
+- Một tài khoản nhập sai mật khẩu 10 lần thì bị khóa đăng nhập 10 phút.
+- Phân quyền được kiểm tra ở máy chủ, nên TDV không thể sửa số của người khác dù có biết kỹ thuật.
+- Sao lưu: quản trị vào **Nhập doanh số**, bấm **Xuất toàn bộ ra Excel** định kỳ. Neon cũng tự lưu lịch sử để khôi phục.
+- (Tuỳ chọn) Trên Vercel, vào Settings → Environment Variables, thêm biến `AUTH_SECRET` là một chuỗi ngẫu nhiên dài để tăng bảo mật phiên đăng nhập.
 
 ## Khi sửa mã sau này
-Dán mã mới vào, rồi **Triển khai → Quản lý tác vụ triển khai → bút chì → Phiên bản: Phiên bản mới → Triển khai**. Link giữ nguyên.
-
-## Lưu ý
-- Toàn bộ số liệu nằm trong trang **DoanhSo** của bảng tính, có thể xem hoặc tải về Excel bất cứ lúc nào.
-- Không sửa tay trang **CauHinh** và **MatKhau**.
-- File `index.html` mở trực tiếp trên máy chỉ để dùng thử. Dữ liệu của file này lưu trong trình duyệt máy đó, không chia sẻ với người khác.
+Mỗi lần mã trên GitHub (nhánh `main`) thay đổi, Vercel tự triển khai lại sau khoảng 1 phút. Dữ liệu trong cơ sở dữ liệu được giữ nguyên.
