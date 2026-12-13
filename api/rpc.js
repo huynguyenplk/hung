@@ -37,6 +37,18 @@ async function init() {
       await insertRows(rows, 'tuan', 'admin');
       await bump();
     }
+    // bổ sung số liệu tuần 4 tháng 11 cho cơ sở dữ liệu đã tạo trước đó
+    const sv = await q(`SELECT v FROM sf_kv WHERE k='seedv'`);
+    if (!sv.length || Number(sv[0].v) < 2) {
+      const d = '2026-11-28', add = [];
+      for (const t of Object.keys(SEED_ACT[d])) {
+        const ex = await q(`SELECT 1 FROM sf_entries WHERE tdv=$1 AND date=$2 AND kind='tuan'`, [t, d]);
+        if (!ex.length) add.push({date: d, tdv: t, area: '', amt: SEED_ACT[d][t], note: 'Tổng tuần theo file KPI'});
+      }
+      await insertRows(add, 'tuan', 'admin');
+      await q(`INSERT INTO sf_kv(k, v) VALUES('seedv', '2') ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v`);
+      await bump();
+    }
   })().catch(e => { ready = null; throw e; });
   return ready;
 }

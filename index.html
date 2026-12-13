@@ -278,7 +278,7 @@ nav button{flex:none}
   <div class="card">
    <div class="row" style="justify-content:space-between">
     <h2 style="margin:0">Nhập doanh số</h2>
-    <div class="seg" id="inSeg"><button data-k="ngay" aria-pressed="true">Theo ngày</button><button data-k="thang" aria-pressed="false">Cả tháng</button></div>
+    <div class="seg" id="inSeg"><button data-k="ngay" aria-pressed="true">Theo ngày</button><button data-k="thang" aria-pressed="false">Cả tháng</button><button data-k="mt" aria-pressed="false">Mục tiêu tuần</button></div>
    </div>
    <div class="row">
     <label id="inDateL">Ngày<input type="date" id="inDate"></label>
@@ -308,11 +308,6 @@ nav button{flex:none}
     <button class="ghost" id="bCopy">Sao chép CSV</button>
    </div>
    <div id="impRep"></div>
-  </div>
-  <div class="card adm">
-   <h3>Mục tiêu tuần (tháng đang chọn, quản trị)</h3>
-   <p class="note">Dùng để vẽ đường mục tiêu trong biểu đồ tuần. Để trống nếu chưa giao.</p>
-   <div class="scroll"><table id="tWkT" class="mini"></table></div>
   </div>
   <div class="card">
    <div class="row" style="justify-content:space-between">
@@ -374,7 +369,8 @@ const DEF=[
 const SEED_ACT={ '2026-10-10':{luong:38.05,ha:4.005,quyen:18.83,huong:39.765,quang:18.045,luu:22.6},
  '2026-11-07':{luong:39.435,ha:16.21,quyen:43.625,huong:28.978,quang:9.88,luu:14.803},
  '2026-11-14':{luong:81.71,ha:2.86,quyen:18.81,huong:41.57,quang:40.93,luu:27.12},
- '2026-11-21':{luong:39,ha:50.969,quyen:43.28,huong:25.725,quang:11.355,luu:9.79}};
+ '2026-11-21':{luong:39,ha:50.969,quyen:43.28,huong:25.725,quang:11.355,luu:9.79},
+ '2026-11-28':{luong:77.72,ha:3.75,quyen:7.63,huong:-0.6,quang:30.45,luu:48.36}};
 const SEED_WT={'2026-10':{luong:[null,35,100,85,70],ha:[null,15,20,20,50],quyen:[null,20,30,20,20],huong:[null,35,20,20,10],quang:[null,20,25,50,20],luu:[null,30,20,40,20]},
  '2026-11':{luong:[110,100,70,50],ha:[20,50,20,20],quyen:[80,50,30,20],huong:[30,20,15,50],quang:[30,60,50,30],luu:[30,50,20,20]}};
 
@@ -411,6 +407,7 @@ function lLoad(){
   for(const[d,o]of Object.entries(SEED_ACT))for(const[t,v]of Object.entries(o))L.entries.push({id:'s'+L.seq++,date:d,tdv:t,area:'',amt:v,kind:'tuan',note:'Tổng tuần theo file KPI'});
  }
  L.pw=L.pw||{};L.seq=L.seq||1;
+ if((L.seedv||1)<2){const d='2026-11-28';for(const[t,v]of Object.entries(SEED_ACT[d]))if(!L.entries.some(e=>e.tdv===t&&e.date===d&&e.kind==='tuan'))L.entries.push({id:'s'+L.seq++,date:d,tdv:t,area:'',amt:v,kind:'tuan',note:'Tổng tuần theo file KPI'});L.seedv=2;try{localStorage.setItem(KEY,JSON.stringify(L))}catch(_){}}
  L.entries.forEach(e=>{e.id=String(e.id);if(!e.kind)e.kind=e.seed?'tuan':'ngay'});
  L.tdv.forEach(t=>{if(t.phone==null)t.phone=''});
 }
@@ -607,7 +604,17 @@ function vThang(){
 let inKind='ngay';
 function inKey(){const tdv=$('#inTdv').value;const date=inKind==='ngay'?$('#inDate').value:$('#inMon').value+'-01';return{tdv,date,kind:inKind}}
 function fillIn(){
- dirty=false;$('#inTdvL').hidden=inKind==='ngay';
+ dirty=false;$('#inTdvL').hidden=inKind!=='thang';$('#inSave').hidden=inKind==='mt'&&!isAdm();$('#inSave').textContent=inKind==='mt'?'Lưu mục tiêu tuần':'Lưu doanh số';
+ if(inKind==='mt'){
+  const ym=$('#inMon').value||M,wk=weeks(ym),wt=S.wt[ym]||{},ad=isAdm();
+  $('#inNote').textContent='Doanh số mục tiêu từng tuần (Thứ 2 – Thứ 7) của '+mLab(ym)+', triệu đồng. Thực tế tự cộng từ số nhập theo ngày, % hoàn thành tự tính.'+(ad?' Ô để trống thì web tạm chia chỉ tiêu tháng theo số ngày làm việc.':' Mục tiêu do quản trị giao.');
+  const cell=(t,i)=>{const v=wt[t.id]?.[i];return ad?`<input type="number" step="0.1" min="0" inputmode="decimal" data-wt="${t.id}" data-i="${i}" value="${v??''}" placeholder="${fmt(wTarget(ym,t,i).v,1)}" aria-label="Mục tiêu ${esc(t.short)} tuần ${i+1}">`:(v!=null?fmt(v,1):'<span class="note">'+fmt(wTarget(ym,t,i).v,1)+'*</span>')};
+  const ttc=(mt,tt)=>{const p=mt?tt/mt:null;return `<td>${tt?fmt(tt):'–'}</td><td class="pct ${cls(p)}">${tt?pctTxt(p):'–'}</td>`};
+  $('#tIn').innerHTML=`<thead><tr><th rowspan="2">Tỉnh · TDV</th>${wk.map(w=>`<th colspan="3" style="text-align:center">${w.lab}<br><small>${w.range}</small></th>`).join('')}</tr><tr>${wk.map(()=>'<th>DS mục tiêu tuần</th><th>Thực tế</th><th>% HT</th>').join('')}</tr></thead><tbody>
+  ${S.tdv.map(t=>`<tr><td><b>${esc(t.region)}</b><br><small class="note">${esc(t.short)}</small></td>${wk.map((w,i)=>`<td>${cell(t,i)}</td>${ttc(wTarget(ym,t,i).v,wSum(ym,w.no,t.id))}`).join('')}</tr>`).join('')}</tbody>
+  <tfoot><tr><td>Tây Nguyên</td>${wk.map((w,i)=>{const mt=S.tdv.reduce((a,t)=>a+wTarget(ym,t,i).v,0);return `<td>${fmt(mt,1)}</td>${ttc(mt,wSum(ym,w.no))}`}).join('')}</tr></tfoot>`;
+  $('#inSum').textContent='';return;
+ }
  if(inKind==='ngay'){
   const date=$('#inDate').value;if(!date)return;const ym=ymOf(date);
   const list=S.tdv.filter(t=>isAdm()||t.id===SES.tdv);
@@ -649,11 +656,6 @@ function vNhap(){
  const kl={ngay:'Ngày',thang:'Cả tháng',tuan:'Tổng tuần'};
  $('#tEnt').innerHTML=`<thead><tr><th>Ngày</th><th>Loại</th><th>TDV</th><th>Địa bàn</th><th>Doanh số (tr)</th><th>Ghi chú</th><th></th></tr></thead><tbody>
  ${list.length?list.map(e=>`<tr><td>${e.kind==='thang'?mLab(ymOf(e.date)):esc(e.date.split('-').reverse().join('/'))}</td><td>${kl[e.kind]||esc(e.kind)}</td><td>${esc(T(e.tdv)?.short)}</td><td>${e.area?esc(e.area):'<i class="note">Chưa chia huyện</i>'}</td><td>${fmt(e.amt,3)}</td><td style="white-space:normal">${esc(e.note)}</td><td>${isAdm()||e.tdv===SES.tdv?`<button class="danger" data-del="${esc(e.id)}">Xóa</button>`:''}</td></tr>`).join(''):'<tr><td colspan="7" class="note">Chưa có dữ liệu trong tháng này.</td></tr>'}</tbody>`;
- if(isAdm()){
-  const wk=weeks(M);const wt=S.wt[M]||{};
-  $('#tWkT').innerHTML=`<thead><tr><th>TDV</th>${wk.map(w=>`<th>${w.lab}<br><small>${w.range}</small></th>`).join('')}</tr></thead><tbody>
-  ${S.tdv.map(t=>`<tr><td>${esc(t.short)}</td>${wk.map((w,i)=>`<td><input type="number" step="0.1" min="0" data-wt="${t.id}" data-i="${i}" value="${wt[t.id]?.[i]??''}" aria-label="Mục tiêu ${esc(t.short)} ${w.lab}"></td>`).join('')}</tr>`).join('')}</tbody>`;
- }
 }
 function matchTdv(s){const k=norm(s);return S.tdv.find(t=>norm(t.short)===k||norm(t.name)===k||(k.length>2&&norm(t.name).endsWith(k)))}
 function matchArea(t,s){const k=nk(s);return t.areas.find(a=>nk(a[0])===k)?.[0]}
@@ -760,10 +762,14 @@ $('#mSel').addEventListener('change',e=>{M=e.target.value;render()});
 $('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;for(const x of $('#modeSeg').children)x.setAttribute('aria-pressed',x===b);vTdv()});
 $('#dbChips').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){dbSel=b.dataset.t;vDb()}});
 $('#inSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;inKind=b.dataset.k;for(const x of $('#inSeg').children)x.setAttribute('aria-pressed',x===b);$('#inDateL').hidden=inKind!=='ngay';$('#inMonL').hidden=inKind==='ngay';fillIn()});
+$('#tIn').addEventListener('change',e=>{const i=e.target;if(!i.dataset.wt)return;dirty=true});
 ['#inDate','#inTdv'].forEach(s=>$(s).addEventListener('change',fillIn));
 $('#inMon').addEventListener('change',e=>{M=e.target.value;render()});
 $('#tIn').addEventListener('input',()=>{dirty=true;inSum()});
 $('#inSave').addEventListener('click',()=>{
+ if(inKind==='mt'){const ym=$('#inMon').value||M;S.wt[ym]=S.wt[ym]||{};
+  document.querySelectorAll('#tIn [data-wt]').forEach(i=>{const a=S.wt[ym][i.dataset.wt]=S.wt[ym][i.dataset.wt]||[];a[+i.dataset.i]=i.value===''?null:+i.value});
+  dirty=false;act(()=>API.saveCfg(),'Đã lưu mục tiêu tuần '+mLab(ym));return}
  if(inKind==='ngay'){const date=$('#inDate').value;if(!date){toast('Chọn ngày trước');return}
   const rows=[...document.querySelectorAll('#tIn [data-d]')].map(i=>({tdv:i.dataset.d,amt:parseFloat(i.value)||0,note:(document.querySelector(`#tIn [data-dn="${i.dataset.d}"]`)?.value||'').trim()}));
   if(rows.some(r=>r.amt>=100000)){toast('Doanh số nhập theo đơn vị triệu đồng (ví dụ 1,25 = 1.250.000đ)');return}
@@ -775,7 +781,6 @@ $('#inSave').addEventListener('click',()=>{
  M=ymOf(k.date);dirty=false;act(()=>API.saveBatch({...k,rows}),rows.length?'Đã lưu '+fmt(rows.reduce((a,r)=>a+r.amt,0),3)+' triệu':'Đã xóa số liệu của tháng này')});
 $('#fTdv').addEventListener('change',vNhap);
 $('#tEnt').addEventListener('click',e=>{const d=e.target.dataset.del;if(d)act(()=>API.del(d),'Đã xóa')});
-$('#tWkT').addEventListener('change',e=>{const i=e.target;if(!i.dataset.wt)return;S.wt[M]=S.wt[M]||{};const a=S.wt[M][i.dataset.wt]=S.wt[M][i.dataset.wt]||[];a[+i.dataset.i]=i.value===''?null:+i.value;act(()=>API.saveCfg(),'Đã lưu mục tiêu tuần')});
 $('#fImp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
  if(!window.XLSX){toast('Chưa tải được thư viện Excel (cần Internet)');return}
  try{const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});await doImport(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true}))}catch(err){$('#impRep').innerHTML='<div class="warn">Không đọc được file: '+esc(err.message)+'</div>'}
