@@ -1,0 +1,20 @@
+const puppeteer=require('puppeteer-core'),fs=require('fs');const W=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,c,i='')=>R.push((c?'PASS ':'FAIL ')+n+(i?' — '+i:''));
+const LIB={'exceljs.min.js':'/tmp/t/node_modules/exceljs/dist/exceljs.min.js','html2canvas.min.js':'/tmp/t/node_modules/html2canvas/dist/html2canvas.min.js','chart.umd.min.js':'/tmp/t/node_modules/chart.js/dist/chart.umd.js'};
+(async()=>{const br=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const errs=[];
+async function pg(vp){const p=await (await br.createBrowserContext()).newPage();p.on('pageerror',e=>errs.push(e.message));await p.setRequestInterception(true);
+ p.on('request',r=>{const u=r.url();if(u.startsWith('http://localhost'))return r.continue();const k=Object.keys(LIB).find(k=>u.endsWith(k));if(k)return r.respond({status:200,contentType:'application/javascript',body:fs.readFileSync(LIB[k])});r.abort()});
+ await p.setViewport(vp||{width:1366,height:850});const c=await p.createCDPSession();await c.send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:'/tmp/dlx',browserContextId:p.browserContext().id});await p.goto('http://localhost:3000/');await W(500);return p}
+const A=await pg();await A.click('#lgSeg [data-r=admin]');await A.type('#lgPass','123');await A.click('#lgBtn');await W(1000);
+await A.select('#mSel','2026-11');await W(200);await A.click('#nav [data-v=bc]');await W(400);
+const tx=await A.$eval('#rep',e=>e.innerText);
+ok('Tiêu đề tuần 1-4',tx.includes('TỔNG KẾT DOANH SỐ TUẦN 1, 2, 3, 4')&&tx.includes('(TỪ NGÀY 02/11 ĐẾN 30/11/2026)'),tx.slice(0,200));
+const rows=await A.$$eval('#rep tbody tr',t=>t.map(r=>[...r.children].map(x=>x.textContent.trim())));
+ok('Thứ tự TDV',rows.map(r=>r[0]).join(',')==='LƯỢNG,HÀ,QUYỀN,HƯƠNG,QUANG,LƯU,TỔNG,TỈ LỆ HOÀN THÀNH',rows.map(r=>r[0]).join(','));
+ok('TLHT tuần 4 88,06%',rows[7][4]==='88,06%',rows[7].join('|'));
+ok('Hương -0,60 tô đỏ',await A.$eval('#rep tbody tr:nth-child(4) td:nth-child(9)',e=>e.className.includes('neg')&&e.textContent==='-0,60'));
+console.log(rows.map(r=>r.join(' | ')).join('\n'));
+await A.$eval('#rep',e=>e.scrollIntoView());const el=await A.$('#rep');await el.screenshot({path:'/tmp/shots/50-bao-cao.png'});
+await A.click('#bcXls');await W(2500);console.log('toast',await A.$eval('#toast',e=>e.textContent));await A.click('#bcPng');await W(3500);
+const f=fs.readdirSync('/tmp/dlx');ok('Tải được Excel + PNG',f.some(x=>x.endsWith('.xlsx'))&&f.some(x=>x.endsWith('.png')),f.join(','));
+const B=await pg({width:390,height:844,isMobile:true});await B.type('#lgUser','0905123456');await B.type('#lgPass','0905123456');
+ok('Không lỗi JS',!errs.length,errs.join('|'));console.log(R.join('\n'));await br.close()})();
