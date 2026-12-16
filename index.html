@@ -1024,7 +1024,7 @@ function render(){
  if((V==='doi'||V==='bc')&&!isAdm())V='tong';
  const sd=S.entries.some(e=>e.kind==='tuan');
  let hideSeed=false;try{hideSeed=localStorage.getItem('sf_hideSeed')==='1'}catch(_){}
- $('#seedNote').hidden=!sd||!isAdm()||hideSeed;
+ $('#seedNote').hidden=true;
  $('#seedNote').innerHTML='<button class="x" data-hideseed aria-label="Ẩn ghi chú">×</button>Số liệu T10–T11/2026 lấy từ file KPI tuần trong E:\\HUNG, chỉ có <b>tổng tuần</b> (ghi vào ngày cuối tuần) và <b>chưa chia theo huyện</b>.';
  ({tong:vTong,tdv:vTdv,diaban:vDb,thang:vThang,nhap:vNhap,doi:vDoi,bc:vBc,tk:vTk})[V]();
 }
