@@ -464,7 +464,7 @@ const LOCAL={
  async getAll(){lLoad();const o=clone({tdv:L.tdv,wt:L.wt,entries:L.entries});if(SES.role!=='admin')o.tdv.forEach(t=>{if(t.id!==SES.tdv)t.phone=''});return o},
  async saveBatch(b){lChk(b.tdv);L.entries=L.entries.filter(e=>!(e.tdv===b.tdv&&e.date===b.date&&e.kind===b.kind));
   b.rows.forEach(x=>L.entries.push({id:'L'+L.seq++,date:b.date,tdv:b.tdv,area:x.area||'',amt:+x.amt||0,kind:b.kind,note:x.note||'',by:SES.role==='admin'?'admin':SES.tdv}));lSave()},
- async saveDay(date,rows){rows.forEach(r=>lChk(r.tdv));rows.forEach(r=>{L.entries=L.entries.filter(e=>!(e.tdv===r.tdv&&e.date===date&&e.kind==='ngay'));if(r.amt>0)L.entries.push({id:'L'+L.seq++,date,tdv:r.tdv,area:'',amt:+r.amt,kind:'ngay',note:r.note||'',by:SES.role==='admin'?'admin':SES.tdv})});lSave()},
+ async saveDay(date,rows){rows.forEach(r=>lChk(r.tdv));rows.forEach(r=>{L.entries=L.entries.filter(e=>!(e.tdv===r.tdv&&e.date===date&&e.kind==='ngay'));if(r.amt)L.entries.push({id:'L'+L.seq++,date,tdv:r.tdv,area:'',amt:+r.amt,kind:'ngay',note:r.note||'',by:SES.role==='admin'?'admin':SES.tdv})});lSave()},
  async del(id){const e=L.entries.find(x=>x.id===id);if(!e)return;lChk(e.tdv);L.entries=L.entries.filter(x=>x.id!==id);lSave()},
  async imp(rows){lAdm();rows.forEach(x=>L.entries.push({id:'L'+L.seq++,kind:'ngay',by:'admin',...x}));lSave();return rows.length},
  async saveCfg(){lAdm();const av=Object.fromEntries(L.tdv.map(t=>[t.id,t.avatar]));L.tdv=clone(S.tdv).map(t=>({...t,avatar:av[t.id]||''}));L.wt=clone(S.wt);lSave()},
@@ -519,7 +519,7 @@ function months(){
 }
 const sum=f=>S.entries.reduce((a,e)=>f(e)?a+e.amt:a,0);
 const dw=e=>e.kind!=='thang';
-const mSum1=(ym,id)=>{const d=sum(e=>dw(e)&&e.tdv===id&&ymOf(e.date)===ym);return d>0?d:sum(e=>e.kind==='thang'&&e.tdv===id&&ymOf(e.date)===ym)};
+const mSum1=(ym,id)=>{const f=e=>dw(e)&&e.tdv===id&&ymOf(e.date)===ym;return S.entries.some(f)?sum(f):sum(e=>e.kind==='thang'&&e.tdv===id&&ymOf(e.date)===ym)};
 const mSum=(ym,id)=>id?mSum1(ym,id):S.tdv.reduce((a,t)=>a+mSum1(ym,t.id),0);
 const wTarget=(ym,t,i)=>{const v=(S.wt[ym]||{})[t.id]?.[i];if(v!=null&&v!=='')return{v:+v,est:false};const wk=weeks(ym),all=wk.reduce((a,w)=>a+w.wd,0);return{v:t.target*wk[i].wd/all,est:true}};
 const dSum=(date,id)=>sum(e=>dw(e)&&e.date===date&&(!id||e.tdv===id));
@@ -661,9 +661,9 @@ function fillIn(){
   const val=id=>{const r=S.entries.filter(e=>e.kind==='ngay'&&e.tdv===id&&e.date===date);return r.length?+r.reduce((s,e)=>s+e.amt,0).toFixed(3):''};
   const nt=id=>S.entries.filter(e=>e.kind==='ngay'&&e.tdv===id&&e.date===date).map(e=>e.note).filter(Boolean).join('; ');
   const dow=pd_(date).getDay();
-  $('#inNote').textContent='Nhập doanh số theo tỉnh ngày '+DOW[dow]+' '+date.split('-').reverse().join('/')+(dow===0?' (Chủ nhật, sẽ được cộng vào tuần trước đó)':'')+'. Bấm Lưu sẽ thay số đã nhập trước đó của ngày này.';
+  $('#inNote').textContent='Nhập doanh số theo tỉnh ngày '+DOW[dow]+' '+date.split('-').reverse().join('/')+(dow===0?' (Chủ nhật, sẽ được cộng vào tuần trước đó)':'')+'. Hàng trả về / giảm trừ thì nhập số âm, ví dụ -60. Bấm Lưu sẽ thay số đã nhập trước đó của ngày này.';
   $('#tIn').innerHTML=`<thead><tr><th>Tỉnh · TDV</th><th>Chỉ tiêu tháng (tr)</th><th>Đã đạt ${mLab(ym)} (tr)</th><th>Doanh số ngày (tr)</th><th>Ghi chú</th></tr></thead><tbody>
-  ${list.map(t=>`<tr><td><b>${esc(t.region)}</b><br><small class="note">${esc(t.short)}</small><span class="sm">CT ${fmt(t.target,0)} · đạt ${fmt(mSum(ym,t.id))}</span></td><td>${fmt(t.target,0)}</td><td>${fmt(mSum(ym,t.id))}</td><td><input type="number" step="0.001" min="0" inputmode="decimal" data-d="${t.id}" value="${val(t.id)}" aria-label="Doanh số ${esc(t.region)}"></td><td><input class="nt" data-dn="${t.id}" value="${esc(nt(t.id))}" aria-label="Ghi chú ${esc(t.region)}"></td></tr>`).join('')}</tbody>`;
+  ${list.map(t=>`<tr><td><b>${esc(t.region)}</b><br><small class="note">${esc(t.short)}</small><span class="sm">CT ${fmt(t.target,0)} · đạt ${fmt(mSum(ym,t.id))}</span></td><td>${fmt(t.target,0)}</td><td>${fmt(mSum(ym,t.id))}</td><td><input type="number" step="0.001" data-d="${t.id}" value="${val(t.id)}" aria-label="Doanh số ${esc(t.region)}"></td><td><input class="nt" data-dn="${t.id}" value="${esc(nt(t.id))}" aria-label="Ghi chú ${esc(t.region)}"></td></tr>`).join('')}</tbody>`;
   inSum();return;
  }
  const k=inKey(),t=T(k.tdv);if(!t||!k.date)return;
@@ -672,9 +672,9 @@ function fillIn(){
  const val=a=>{const r=get(a);return r.length?+r.reduce((s,e)=>s+e.amt,0).toFixed(3):''};
  const nt=a=>get(a).map(e=>e.note).filter(Boolean).join('; ');
  const ym=ymOf(k.date);
- $('#inNote').textContent='Nhập doanh số cả tháng '+mLab(ym)+' của '+t.short+' ('+t.region+') chi tiết theo từng huyện. Tổng tháng vẫn lấy theo số nhập hằng ngày; phần này dùng để tính tỉ lệ hoàn thành từng huyện. Bấm Lưu sẽ thay số đã nhập trước đó cho tháng này.';
+ $('#inNote').textContent='Nhập doanh số cả tháng '+mLab(ym)+' của '+t.short+' ('+t.region+') chi tiết theo từng huyện. Tổng tháng vẫn lấy theo số nhập hằng ngày; phần này dùng để tính tỉ lệ hoàn thành từng huyện. Được nhập số âm (ví dụ -60). Bấm Lưu sẽ thay số đã nhập trước đó cho tháng này.';
  $('#tIn').innerHTML=`<thead><tr><th>Huyện / địa bàn</th><th>Chỉ tiêu tháng (tr)</th><th>Đã đạt ${mLab(ym)} (tr)</th><th>Doanh số (tr)</th><th>Ghi chú</th></tr></thead><tbody>
- ${t.areas.map(a=>`<tr><td>${esc(a[0])}<span class="sm">CT ${fmt(areaT(t,a),1)} · đạt ${fmt(areaSum(ym,t,a[0]))}</span></td><td>${fmt(areaT(t,a),1)}</td><td>${fmt(areaSum(ym,t,a[0]))}</td><td><input type="number" step="0.001" min="0" inputmode="decimal" data-a="${esc(a[0])}" value="${val(a[0])}" aria-label="Doanh số ${esc(a[0])}"></td><td><input class="nt" data-n="${esc(a[0])}" value="${esc(nt(a[0]))}" aria-label="Ghi chú ${esc(a[0])}"></td></tr>`).join('')}</tbody>`;
+ ${t.areas.map(a=>`<tr><td>${esc(a[0])}<span class="sm">CT ${fmt(areaT(t,a),1)} · đạt ${fmt(areaSum(ym,t,a[0]))}</span></td><td>${fmt(areaT(t,a),1)}</td><td>${fmt(areaSum(ym,t,a[0]))}</td><td><input type="number" step="0.001" data-a="${esc(a[0])}" value="${val(a[0])}" aria-label="Doanh số ${esc(a[0])}"></td><td><input class="nt" data-n="${esc(a[0])}" value="${esc(nt(a[0]))}" aria-label="Ghi chú ${esc(a[0])}"></td></tr>`).join('')}</tbody>`;
  inSum();
 }
 const pd_=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
@@ -718,7 +718,7 @@ async function doImport(rows){
   const d=parseDate(r[cD]),t=matchTdv(r[cT]);let v=typeof r[cV]==='number'?r[cV]:parseFloat(String(r[cV]??'').replace(/\./g,'').replace(',','.'));
   if(!t){badT.add(String(r[cT]??''));return}
   if(!d||isNaN(v)){badRow.push(h+i+2);return}
-  if(v>=100000)v=v/1e6;
+  if(Math.abs(v)>=100000)v=v/1e6;
   const raw=cA>=0?String(r[cA]??'').trim():'';const a=raw?matchArea(t,raw):'';
   if(raw&&!a){const k=t.short+': '+raw;badA.set(k,(badA.get(k)||0)+1)}
   let note=cN>=0?String(r[cN]??''):'';if(raw&&!a)note=('Huyện ghi trong file: '+raw+'. '+note).trim();
@@ -909,12 +909,12 @@ $('#inSave').addEventListener('click',()=>{
   dirty=false;act(()=>API.saveCfg(),'Đã lưu mục tiêu tuần '+mLab(ym));return}
  if(inKind==='ngay'){const date=$('#inDate').value;if(!date){toast('Chọn ngày trước');return}
   const rows=[...document.querySelectorAll('#tIn [data-d]')].map(i=>({tdv:i.dataset.d,amt:parseFloat(i.value)||0,note:(document.querySelector(`#tIn [data-dn="${i.dataset.d}"]`)?.value||'').trim()}));
-  if(rows.some(r=>r.amt>=100000)){toast('Doanh số nhập theo đơn vị triệu đồng (ví dụ 1,25 = 1.250.000đ)');return}
+  if(rows.some(r=>Math.abs(r.amt)>=100000)){toast('Doanh số nhập theo đơn vị triệu đồng (ví dụ 1,25 = 1.250.000đ)');return}
   const tot=rows.reduce((a,r)=>a+r.amt,0);M=ymOf(date);dirty=false;
   act(()=>API.saveDay(date,rows),tot?'Đã lưu '+fmt(tot,3)+' triệu ngày '+date.split('-').reverse().join('/'):'Đã xóa số liệu của ngày này');return}
  const k=inKey();if(!k.date){toast('Chọn tháng trước');return}
- const rows=[];document.querySelectorAll('#tIn [data-a]').forEach(i=>{const v=parseFloat(i.value);const n=[...document.querySelectorAll('#tIn [data-n]')].find(x=>x.dataset.n===i.dataset.a)?.value.trim()||'';if(!isNaN(v)&&v>0)rows.push({area:i.dataset.a,amt:v,note:n})});
- if(rows.some(r=>r.amt>=100000)){toast('Doanh số nhập theo đơn vị triệu đồng (ví dụ 1,25 = 1.250.000đ)');return}
+ const rows=[];document.querySelectorAll('#tIn [data-a]').forEach(i=>{const v=parseFloat(i.value);const n=[...document.querySelectorAll('#tIn [data-n]')].find(x=>x.dataset.n===i.dataset.a)?.value.trim()||'';if(!isNaN(v)&&v!==0)rows.push({area:i.dataset.a,amt:v,note:n})});
+ if(rows.some(r=>Math.abs(r.amt)>=100000)){toast('Doanh số nhập theo đơn vị triệu đồng (ví dụ 1,25 = 1.250.000đ)');return}
  M=ymOf(k.date);dirty=false;act(()=>API.saveBatch({...k,rows}),rows.length?'Đã lưu '+fmt(rows.reduce((a,r)=>a+r.amt,0),3)+' triệu':'Đã xóa số liệu của tháng này')});
 $('#fTdv').addEventListener('change',vNhap);
 ['#bcFrom','#bcTo'].forEach(x=>$(x).addEventListener('change',vBc));

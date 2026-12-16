@@ -145,7 +145,7 @@ const FNS = {
   async saveBatch(token, b) {
     const s = sess(token); canEdit(s, b && b.tdv);
     if (!DATE.test(b.date) || !['ngay', 'thang'].includes(b.kind)) throw new Error('Dữ liệu không hợp lệ.');
-    const rows = (b.rows || []).filter(r => Number(r.amt) > 0).map(r => ({...r, date: b.date, tdv: b.tdv}));
+    const rows = (b.rows || []).filter(r => Number.isFinite(Number(r.amt)) && Number(r.amt) !== 0).map(r => ({...r, date: b.date, tdv: b.tdv}));
     await q('DELETE FROM sf_entries WHERE tdv=$1 AND date=$2 AND kind=$3', [b.tdv, b.date, b.kind]);
     await insertRows(rows, b.kind, s.role === 'admin' ? 'admin' : s.tdv);
     await bump(); return true;
@@ -157,7 +157,7 @@ const FNS = {
     const by = s.role === 'admin' ? 'admin' : s.tdv;
     for (const r of rows) {
       await q("DELETE FROM sf_entries WHERE tdv=$1 AND date=$2 AND kind='ngay'", [r.tdv, date]);
-      if (Number(r.amt) > 0) await insertRows([{date, tdv: r.tdv, area: '', amt: r.amt, note: r.note}], 'ngay', by);
+      if (Number.isFinite(Number(r.amt)) && Number(r.amt) !== 0) await insertRows([{date, tdv: r.tdv, area: '', amt: r.amt, note: r.note}], 'ngay', by);
     }
     await bump(); return true;
   },

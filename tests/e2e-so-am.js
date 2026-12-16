@@ -1,0 +1,18 @@
+const puppeteer=require('puppeteer-core'),fs=require('fs');const W=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,c,i='')=>R.push((c?'PASS ':'FAIL ')+n+(i?' — '+i:''));
+(async()=>{const br=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const errs=[];
+const p=await br.newPage();p.on('pageerror',e=>errs.push(e.message));await p.setRequestInterception(true);p.on('request',r=>r.url().startsWith('http://localhost')?r.continue():r.abort());
+await p.setViewport({width:1366,height:900});await p.goto('http://localhost:3000/');await W(400);
+await p.click('#lgSeg [data-r=admin]');await p.type('#lgPass','123');await p.click('#lgBtn');await W(900);
+await p.click('#nav [data-v=nhap]');await W(300);await p.click('#inSeg [data-k=ngay]');await W(200);
+await p.$eval('#inDate',e=>{e.value='2026-12-15';e.dispatchEvent(new Event('change',{bubbles:true}))});await W(300);
+await p.type('#tIn [data-d=quang]','5');await p.type('#tIn [data-d=luu]','-60');await p.click('#inSave');await W(1000);
+ok('Lưu ngày có số âm: ô Lưu vẫn -60',await p.$eval('#tIn [data-d=luu]',e=>e.value)==='-60');
+ok('Ghi chú hướng dẫn số âm',(await p.$eval('#inNote',e=>e.textContent)).includes('-60'));
+await p.click('#inSeg [data-k=thang]');await W(300);await p.select('#inTdv','huong');await W(300);
+const a=await p.$eval('#tIn [data-a]',e=>e.dataset.a);await p.type(`#tIn [data-a="${a}"]`,'-12.5');await p.click('#inSave');await W(1000);
+ok('Lưu tháng huyện số âm',await p.$eval(`#tIn [data-a="${a}"]`,e=>e.value)==='-12.5');
+await p.select('#mSel','2026-12');await W(200);await p.click('#nav [data-v=tdv]');await p.click('#modeSeg [data-m=ngay]');await W(300);
+const tx=await p.$eval('#tMode',e=>e.innerText);ok('Bảng ngày Tổng Tây Nguyên = -55',tx.includes('-55'));
+await p.click('#nav [data-v=tong]');await W(300);ok('Tổng quan T12 = -55 tr',(await p.$eval('#hNum',e=>e.textContent)).includes('-55'),await p.$eval('#hNum',e=>e.textContent));
+await p.click('#nav [data-v=diaban]');await W(300);
+ok('Không lỗi JS',!errs.length,errs.join('|'));console.log(R.join('\n'));await br.close()})();
