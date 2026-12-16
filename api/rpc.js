@@ -161,6 +161,17 @@ const FNS = {
     }
     await bump(); return true;
   },
+  async saveWeek(token, from, to, date, rows) {
+    const s = sess(token);
+    if (![from, to, date].every(d => DATE.test(d)) || !(from <= date && date <= to) || !Array.isArray(rows)) throw new Error('Dữ liệu không hợp lệ.');
+    rows.forEach(r => canEdit(s, r && r.tdv));
+    const by = s.role === 'admin' ? 'admin' : s.tdv;
+    for (const r of rows) {
+      await q("DELETE FROM sf_entries WHERE tdv=$1 AND date>=$2 AND date<=$3 AND kind='tuan'", [r.tdv, from, to]);
+      if (Number.isFinite(Number(r.amt)) && Number(r.amt) !== 0) await insertRows([{date, tdv: r.tdv, area: '', amt: r.amt, note: r.note}], 'tuan', by);
+    }
+    await bump(); return true;
+  },
   async deleteEntry(token, id) {
     const s = sess(token);
     const r = await q('SELECT tdv FROM sf_entries WHERE id=$1', [id]);
