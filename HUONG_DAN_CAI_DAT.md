@@ -47,7 +47,8 @@ Website gồm 2 phần, đều chạy trên Vercel:
 
 ## An toàn dữ liệu
 - Mật khẩu được mã hóa một chiều (scrypt), không ai đọc được, kể cả người quản trị cơ sở dữ liệu.
-- Phiên đăng nhập có chữ ký số, hết hạn sau 12 giờ.
+- Phiên đăng nhập có chữ ký số, được lưu trên thiết bị 180 ngày (cả trong trình duyệt và cookie bảo mật của máy chủ). Bấm "Đăng xuất" để thoát. Khi đổi hoặc đặt lại mật khẩu, các thiết bị khác đang đăng nhập tài khoản đó sẽ phải đăng nhập lại.
+- Trên iPhone/iPad: mở web bằng Safari → nút Chia sẻ → "Thêm vào MH chính" để dùng như ứng dụng (có biểu tượng Sano, mở toàn màn hình).
 - Một tài khoản nhập sai mật khẩu 10 lần thì bị khóa đăng nhập 10 phút.
 - Phân quyền được kiểm tra ở máy chủ, nên TDV không thể sửa số của người khác dù có biết kỹ thuật.
 - Sao lưu: quản trị vào **Nhập doanh số**, bấm **Xuất toàn bộ ra Excel** định kỳ. Neon cũng tự lưu lịch sử để khôi phục.

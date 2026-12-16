@@ -87,8 +87,19 @@ function checkPw(p, stored, def) {
 }
 async function pwOf(u) { const r = await q('SELECT h FROM sf_pw WHERE u=$1', [u]); return r.length ? r[0].h : ''; }
 function secret() { return process.env.AUTH_SECRET || crypto.createHash('sha256').update('sanofrance|' + connStr()).digest('hex'); }
+const DAYS = 180; // phiên đăng nhập giữ 180 ngày trên thiết bị
+const stamp = h => crypto.createHash('sha256').update('pv|' + (h || '')).digest('hex').slice(0, 12);
+const uOf = s => s.role === 'admin' ? 'admin' : s.tdv;
+// phiên hợp lệ + mật khẩu chưa bị đổi/đặt lại kể từ lúc đăng nhập
+async function sessA(token) {
+  const s = sess(token);
+  if (s.pv !== stamp(await pwOf(uOf(s)))) throw new Error('Mật khẩu đã được đổi, vui lòng đăng nhập lại.');
+  return s;
+}
+const COOKIE = 'sf_tok';
+const cookieOf = req => { const m = String(req.headers.cookie || '').match(/(?:^|;\s*)sf_tok=([^;]+)/); return m ? decodeURIComponent(m[1]) : ''; };
 function sign(s) {
-  const p = Buffer.from(JSON.stringify({...s, exp: Date.now() + 12 * 3600e3})).toString('base64url');
+  const p = Buffer.from(JSON.stringify({...s, exp: Date.now() + DAYS * 864e5})).toString('base64url');
   return p + '.' + crypto.createHmac('sha256', secret()).update(p).digest('base64url');
 }
 function sess(token) {
@@ -128,11 +139,22 @@ const FNS = {
       s = {role: 'tdv', tdv: t.id};
     }
     fails.delete(key);
-    return {...s, token: sign(s)};
+    s.pv = stamp(await pwOf(uOf(s)));
+    const token = sign(s);
+    ctx.setCookie(token);
+    return {role: s.role, tdv: s.tdv, token};
   },
-  async ver(token) { sess(token); return getVer(); },
+  async resume(ctx) {
+    const tok = ctx.cookie;
+    if (!tok) return null;
+    try { const s = await sessA(tok); return {role: s.role, tdv: s.tdv, token: tok}; }
+    catch (_) { ctx.setCookie(''); return null; }
+  },
+  async logout(ctx) { ctx.setCookie(''); return true;
+  },
+  async ver(token) { (await sessA(token)); return getVer(); },
   async getAll(token) {
-    const s = sess(token);
+    const s = (await sessA(token));
     const c = await cfg();
     const [rows, av, ver] = await Promise.all([
       q('SELECT id,date,tdv,area,amt,kind,note,by_user FROM sf_entries ORDER BY date, created_at'),
@@ -143,7 +165,7 @@ const FNS = {
       entries: rows.map(r => ({id: r.id, date: r.date, tdv: r.tdv, area: r.area, amt: Number(r.amt), kind: r.kind, note: r.note, by: r.by_user}))});
   },
   async saveBatch(token, b) {
-    const s = sess(token); canEdit(s, b && b.tdv);
+    const s = (await sessA(token)); canEdit(s, b && b.tdv);
     if (!DATE.test(b.date) || !['ngay', 'thang'].includes(b.kind)) throw new Error('Dữ liệu không hợp lệ.');
     const rows = (b.rows || []).filter(r => Number.isFinite(Number(r.amt)) && Number(r.amt) !== 0).map(r => ({...r, date: b.date, tdv: b.tdv}));
     await q('DELETE FROM sf_entries WHERE tdv=$1 AND date=$2 AND kind=$3', [b.tdv, b.date, b.kind]);
@@ -151,7 +173,7 @@ const FNS = {
     await bump(); return true;
   },
   async saveDay(token, date, rows) {
-    const s = sess(token);
+    const s = (await sessA(token));
     if (!DATE.test(date) || !Array.isArray(rows)) throw new Error('Dữ liệu không hợp lệ.');
     rows.forEach(r => canEdit(s, r && r.tdv));
     const by = s.role === 'admin' ? 'admin' : s.tdv;
@@ -162,7 +184,7 @@ const FNS = {
     await bump(); return true;
   },
   async saveWeek(token, from, to, date, rows) {
-    const s = sess(token);
+    const s = (await sessA(token));
     if (![from, to, date].every(d => DATE.test(d)) || !(from <= date && date <= to) || !Array.isArray(rows)) throw new Error('Dữ liệu không hợp lệ.');
     rows.forEach(r => canEdit(s, r && r.tdv));
     const by = s.role === 'admin' ? 'admin' : s.tdv;
@@ -173,19 +195,19 @@ const FNS = {
     await bump(); return true;
   },
   async deleteEntry(token, id) {
-    const s = sess(token);
+    const s = (await sessA(token));
     const r = await q('SELECT tdv FROM sf_entries WHERE id=$1', [id]);
     if (!r.length) return false;
     canEdit(s, r[0].tdv);
     await q('DELETE FROM sf_entries WHERE id=$1', [id]); await bump(); return true;
   },
   async importRows(token, rows) {
-    admin(sess(token));
+    admin((await sessA(token)));
     const ok = (rows || []).filter(r => DATE.test(r.date) && r.tdv);
     await insertRows(ok, 'ngay', 'admin'); await bump(); return ok.length;
   },
   async saveConfig(token, json) {
-    admin(sess(token));
+    admin((await sessA(token)));
     const c = JSON.parse(json);
     if (!Array.isArray(c.tdv)) throw new Error('Cấu hình không hợp lệ.');
     c.tdv.forEach(t => delete t.avatar);
@@ -193,23 +215,27 @@ const FNS = {
     await bump(); return true;
   },
   async saveAvatar(token, id, data) {
-    const s = sess(token); canEdit(s, id);
+    const s = (await sessA(token)); canEdit(s, id);
     if (data && (data.length > 60000 || !/^data:image\/(jpeg|png|webp);base64,/.test(data))) throw new Error('Ảnh không hợp lệ hoặc quá lớn.');
     if (data) await q(`INSERT INTO sf_avatar(tdv,data) VALUES($1,$2) ON CONFLICT (tdv) DO UPDATE SET data=EXCLUDED.data`, [id, data]);
     else await q('DELETE FROM sf_avatar WHERE tdv=$1', [id]);
     await bump(); return true;
   },
-  async changePass(token, oldP, newP) {
-    const s = sess(token);
+  async changePass(token, oldP, newP, ctx) {
+    const s = (await sessA(token));
     if (!newP || String(newP).length < 3) throw new Error('Mật khẩu mới cần ít nhất 3 ký tự.');
     const u = s.role === 'admin' ? 'admin' : s.tdv;
     const def = s.role === 'admin' ? '123' : digits((await cfg()).tdv.find(t => t.id === s.tdv).phone);
     if (!checkPw(oldP, await pwOf(u), def)) throw new Error('Mật khẩu hiện tại không đúng.');
-    await q(`INSERT INTO sf_pw(u,h) VALUES($1,$2) ON CONFLICT (u) DO UPDATE SET h=EXCLUDED.h`, [u, hashPw(newP)]);
-    return true;
+    const h = hashPw(newP);
+    await q(`INSERT INTO sf_pw(u,h) VALUES($1,$2) ON CONFLICT (u) DO UPDATE SET h=EXCLUDED.h`, [u, h]);
+    // phiên mới cho chính thiết bị này; thiết bị khác phải đăng nhập lại
+    const ns = {role: s.role, tdv: s.tdv, pv: stamp(h)}, nt = sign(ns);
+    ctx.setCookie(nt);
+    return {role: s.role, tdv: s.tdv, token: nt};
   },
   async resetPass(token, id) {
-    admin(sess(token));
+    admin((await sessA(token)));
     await q('DELETE FROM sf_pw WHERE u=$1', [id]); return true;
   }
 };
@@ -235,10 +261,12 @@ module.exports = async function handler(req, res) {
     if (!f) throw new Error('Lệnh không hợp lệ.');
     await init();
     const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0] || 'x';
-    const n = f.length - (f === FNS.login ? 1 : 0);
+    const n = f.length - (f === FNS.login || f === FNS.resume || f === FNS.logout || f === FNS.changePass ? 1 : 0);
     const a = (Array.isArray(body.args) ? body.args : []).slice(0, n);
     while (a.length < n) a.push(undefined);
-    const data = await f(...a, {ip});
+    const secure = String(req.headers['x-forwarded-proto'] || '').includes('https');
+    const setCookie = v => res.setHeader('Set-Cookie', `${COOKIE}=${encodeURIComponent(v)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${v ? DAYS * 86400 : 0}${secure ? '; Secure' : ''}`);
+    const data = await f(...a, {ip, cookie: cookieOf(req), setCookie});
     send(200, {ok: true, data});
   } catch (e) {
     send(200, {ok: false, error: e.message || String(e)});
