@@ -183,6 +183,17 @@ const FNS = {
     }
     await bump(); return true;
   },
+  async saveHt(token, date, rows) {
+    const s = await sessA(token);
+    if (!DATE.test(date) || !Array.isArray(rows)) throw new Error('Dữ liệu không hợp lệ.');
+    rows.forEach(r => canEdit(s, r && r.tdv));
+    const by = s.role === 'admin' ? 'admin' : s.tdv;
+    for (const r of rows) {
+      await q("DELETE FROM sf_entries WHERE tdv=$1 AND date=$2 AND kind='ht'", [r.tdv, date]);
+      if (r.amt !== null && r.amt !== undefined && r.amt !== '' && Number.isFinite(Number(r.amt))) await insertRows([{date, tdv: r.tdv, area: '', amt: r.amt, note: ''}], 'ht', by);
+    }
+    await bump(); return true;
+  },
   async saveWeek(token, from, to, date, rows) {
     const s = (await sessA(token));
     if (![from, to, date].every(d => DATE.test(d)) || !(from <= date && date <= to) || !Array.isArray(rows)) throw new Error('Dữ liệu không hợp lệ.');

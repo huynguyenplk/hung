@@ -10,7 +10,7 @@ const A=await pg(P);
 ok('Màn đăng nhập không có thanh dưới',!(await vis(A,'#tabbar')));
 await A.click('#lgSeg [data-r=admin]');await A.type('#lgPass','123');await A.click('#lgBtn');await W(1200);
 ok('Admin: thanh dưới hiện, menu trên ẩn',(await vis(A,'#tabbar'))&&!(await vis(A,'#nav')));
-const labs=await A.$$eval('#tabbar button',b=>b.map(x=>x.textContent.trim()));ok('Admin 5 nút',labs.join('|')==='Tổng quan|Doanh số|Nhập|Báo cáo|Thêm',labs.join('|'));
+const labs=await A.$$eval('#tabbar button',b=>b.map(x=>x.textContent.trim()));ok('Admin 5 nút',labs.join('|')==='Tổng quan|Doanh số||Báo cáo|Thêm',labs.join('|'));
 await A.screenshot({path:'/tmp/shots/80-tabbar-tongquan.png'});
 await A.click('#tabbar [data-go=nhap]');await W(500);ok('Nút Nhập mở trang nhập',await vis(A,'#v-nhap')&&await A.$eval('#tabbar [data-go=nhap]',e=>e.classList.contains('on')));
 await A.screenshot({path:'/tmp/shots/81-tabbar-nhap.png'});
@@ -27,7 +27,7 @@ await A.click('#lgSeg [data-r=admin]');await A.type('#lgPass','123');await A.cli
 await A.click('#tabbar [data-go=more]');await W(300);await A.click('#sheetP [data-go=doi]');await W(400);
 await A.$eval('[data-f=phone][data-t=quang]',e=>{e.value='0905123456';e.dispatchEvent(new Event('change',{bubbles:true}))});await W(700);
 const B=await pg(P);await B.type('#lgUser','0905123456');await B.type('#lgPass','0905123456');await B.click('#lgBtn');await W(1200);
-const tl=await B.$$eval('#tabbar button',b=>b.map(x=>x.textContent.trim()));ok('TDV 5 nút',tl.join('|')==='Tổng quan|Hiện tại|Nhập|Doanh số|Thêm',tl.join('|'));
+const tl=await B.$$eval('#tabbar button',b=>b.map(x=>x.textContent.trim()));ok('TDV 5 nút',tl.join('|')==='Tổng quan|Hiện tại||Doanh số|Thêm',tl.join('|'));
 await B.click('#tabbar [data-go=ht]');await W(400);ok('Hiện tại mở tab Doanh số hiện tại',await B.$eval('#inSeg [data-k=ht]',e=>e.getAttribute('aria-pressed'))==='true'&&await B.$eval('#tabbar [data-go=ht]',e=>e.classList.contains('on')));
 await B.screenshot({path:'/tmp/shots/83-tdv-hientai.png'});
 await B.click('#tabbar [data-go=nhap]');await W(400);ok('Nhập về Theo ngày',await B.$eval('#inSeg [data-k=ngay]',e=>e.getAttribute('aria-pressed'))==='true'&&await B.$eval('#tabbar [data-go=nhap]',e=>e.classList.contains('on')));

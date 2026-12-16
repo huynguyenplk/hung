@@ -198,9 +198,12 @@ nav{scrollbar-width:none;-webkit-overflow-scrolling:touch}nav::-webkit-scrollbar
  #tIn[data-k=ngay] td,#tIn[data-k=tuan] td,#tIn[data-k=thang] td{border:0;padding:0;text-align:left;white-space:normal}
  #tIn[data-k=ngay] td:nth-child(5),#tIn[data-k=tuan] td:nth-child(5),#tIn[data-k=thang] td:nth-child(5){grid-column:1/-1}
  #tIn[data-k=ngay] td input,#tIn[data-k=tuan] td input,#tIn[data-k=thang] td input{width:100%;min-height:42px;font-size:16px}
- #tIn[data-k=ht] th:nth-child(5),#tIn[data-k=ht] td:nth-child(5),#tIn[data-k=ht] th:nth-child(6),#tIn[data-k=ht] td:nth-child(6){display:none}
- #tIn[data-k=ht] th{white-space:normal}
- #tIn[data-k=ht] td:nth-child(4){font-size:16px}
+ #tIn[data-k=ht] thead{display:none}
+ #tIn[data-k=ht] tbody tr,#tIn[data-k=ht] tfoot tr{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:6px 10px;align-items:center;padding:10px 2px;border-bottom:1px solid var(--line)}
+ #tIn[data-k=ht] td{border:0;padding:0}
+ #tIn[data-k=ht] td:nth-child(n+5),#tIn[data-k=ht] tfoot td:nth-child(2),#tIn[data-k=ht] tfoot td:nth-child(3){display:none}
+ #tIn[data-k=ht] td input{width:100%;min-height:42px;font-size:16px}
+ #tIn[data-k=ht] tfoot td:nth-child(4){font-size:17px}
  .in[data-k=mt] th:nth-child(2),.in[data-k=mt] th:nth-child(3),.in[data-k=mt] td:nth-child(2),.in[data-k=mt] td:nth-child(3){display:table-cell}
 }
 
@@ -214,7 +217,10 @@ nav{scrollbar-width:none;-webkit-overflow-scrolling:touch}nav::-webkit-scrollbar
  .tabbar button{background:transparent;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;font-size:11px;font-weight:600;padding:4px 0;min-height:54px;border-radius:12px}
  .tabbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
  .tabbar button.on{color:var(--blue)}
- .tabbar button.mid .ic{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;background:var(--blue);color:#fff;margin-top:-26px;box-shadow:0 6px 14px rgba(11,92,171,.35);border:4px solid var(--card)}
+ .tabbar button.mid{justify-content:center}
+ .tabbar button.mid .ic{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--blue);color:#fff;box-shadow:0 4px 12px rgba(11,92,171,.3)}
+ .tabbar button.mid.on .ic{background:var(--blue);box-shadow:0 0 0 4px rgba(11,92,171,.18),0 4px 12px rgba(11,92,171,.3)}
+ .tabbar button.mid .ic svg{width:26px;height:26px;stroke-width:2.6}
  .tabbar button.mid .ic svg{width:24px;height:24px}
  .tabbar button.mid.on{color:var(--blue)}
  .toast{bottom:calc(92px + env(safe-area-inset-bottom))}
@@ -539,6 +545,7 @@ const LOCAL={
  async saveBatch(b){lChk(b.tdv);L.entries=L.entries.filter(e=>!(e.tdv===b.tdv&&e.date===b.date&&e.kind===b.kind));
   b.rows.forEach(x=>L.entries.push({id:'L'+L.seq++,date:b.date,tdv:b.tdv,area:x.area||'',amt:+x.amt||0,kind:b.kind,note:x.note||'',by:SES.role==='admin'?'admin':SES.tdv}));lSave()},
  async saveWeek(from,to,date,rows){rows.forEach(r=>lChk(r.tdv));rows.forEach(r=>{L.entries=L.entries.filter(e=>!(e.tdv===r.tdv&&e.kind==='tuan'&&e.date>=from&&e.date<=to));if(r.amt)L.entries.push({id:'L'+L.seq++,date,tdv:r.tdv,area:'',amt:+r.amt,kind:'tuan',note:r.note||'',by:SES.role==='admin'?'admin':SES.tdv})});lSave()},
+ async saveHt(date,rows){rows.forEach(r=>lChk(r.tdv));rows.forEach(r=>{L.entries=L.entries.filter(e=>!(e.tdv===r.tdv&&e.date===date&&e.kind==='ht'));if(r.amt!=null)L.entries.push({id:'L'+L.seq++,date,tdv:r.tdv,area:'',amt:+r.amt,kind:'ht',note:'',by:SES.role==='admin'?'admin':SES.tdv})});lSave()},
  async saveDay(date,rows){rows.forEach(r=>lChk(r.tdv));rows.forEach(r=>{L.entries=L.entries.filter(e=>!(e.tdv===r.tdv&&e.date===date&&e.kind==='ngay'));if(r.amt)L.entries.push({id:'L'+L.seq++,date,tdv:r.tdv,area:'',amt:+r.amt,kind:'ngay',note:r.note||'',by:SES.role==='admin'?'admin':SES.tdv})});lSave()},
  async del(id){const e=L.entries.find(x=>x.id===id);if(!e)return;lChk(e.tdv);L.entries=L.entries.filter(x=>x.id!==id);lSave()},
  async imp(rows){lAdm();rows.forEach(x=>L.entries.push({id:'L'+L.seq++,kind:'ngay',by:'admin',...x}));lSave();return rows.length},
@@ -561,6 +568,7 @@ const API=(GAS||API_URL)?{
  getAll:async()=>JSON.parse(await call('getAll',SES.token)),
  saveBatch:b=>call('saveBatch',SES.token,b),
  saveDay:(d,rows)=>call('saveDay',SES.token,d,rows),
+ saveHt:(d,rows)=>call('saveHt',SES.token,d,rows),
  saveWeek:(f,t,d,rows)=>call('saveWeek',SES.token,f,t,d,rows),
  del:id=>call('deleteEntry',SES.token,id),
  imp:rows=>call('importRows',SES.token,rows),
@@ -596,7 +604,7 @@ function months(){
  return out;
 }
 const sum=f=>S.entries.reduce((a,e)=>f(e)?a+e.amt:a,0);
-const dw=e=>e.kind!=='thang';
+const dw=e=>e.kind!=='thang'&&e.kind!=='ht';
 const mSum1=(ym,id)=>{const f=e=>dw(e)&&e.tdv===id&&ymOf(e.date)===ym;return S.entries.some(f)?sum(f):sum(e=>e.kind==='thang'&&e.tdv===id&&ymOf(e.date)===ym)};
 const mSum=(ym,id)=>id?mSum1(ym,id):S.tdv.reduce((a,t)=>a+mSum1(ym,t.id),0);
 const wTarget=(ym,t,i)=>{const v=(S.wt[ym]||{})[t.id]?.[i];if(v!=null&&v!=='')return{v:+v,est:false};const wk=weeks(ym),all=wk.reduce((a,w)=>a+w.wd,0);return{v:t.target*wk[i].wd/all,est:true}};
@@ -722,7 +730,7 @@ function vThang(){
 let inKind='ngay';
 function inKey(){const tdv=$('#inTdv').value;const date=inKind==='ngay'?$('#inDate').value:$('#inMon').value+'-01';return{tdv,date,kind:inKind}}
 function fillIn(){
- dirty=false;$('#tIn').dataset.k=inKind;$('#inTdvL').hidden=inKind!=='thang';$('#inDateL').hidden=!['ngay','ht'].includes(inKind);$('#inMonL').hidden=['ngay','ht'].includes(inKind);$('#inWkL').hidden=inKind!=='tuan';$('#inSave').hidden=inKind==='ht'||(inKind==='mt'&&!isAdm());$('#inSave').textContent=inKind==='mt'?'Lưu mục tiêu tuần':'Lưu doanh số';
+ dirty=false;$('#tIn').dataset.k=inKind;$('#inTdvL').hidden=inKind!=='thang';$('#inDateL').hidden=!['ngay','ht'].includes(inKind);$('#inMonL').hidden=['ngay','ht'].includes(inKind);$('#inWkL').hidden=inKind!=='tuan';$('#inSave').hidden=inKind==='mt'&&!isAdm();$('#inSave').textContent=inKind==='mt'?'Lưu mục tiêu tuần':inKind==='ht'?'Lưu doanh số hiện tại':'Lưu doanh số';
  if(inKind==='mt'){
   const ym=$('#inMon').value||M,wk=weeks(ym),wt=S.wt[ym]||{},ad=isAdm();
   $('#inNote').textContent='Doanh số mục tiêu từng tuần (Thứ 2 – Thứ 7) của '+mLab(ym)+', triệu đồng. Thực tế tự cộng từ số nhập theo ngày, % hoàn thành tự tính.'+(ad?' Ô để trống thì web tạm chia chỉ tiêu tháng theo số ngày làm việc.':' Mục tiêu do quản trị giao.');
@@ -737,13 +745,15 @@ function fillIn(){
   const date=$('#inDate').value;if(!date)return;const ym=ymOf(date),[y,m,d]=date.split('-').map(Number),nd=new Date(y,m,0).getDate();
   const list=S.tdv.filter(t=>isAdm()||t.id===SES.tdv);
   const acc=id=>sum(e=>dw(e)&&ymOf(e.date)===ym&&e.date<=date&&(!id||e.tdv===id)),day=id=>dSum(date,id);
+  const man=id=>{const r=S.entries.filter(e=>e.kind==='ht'&&e.tdv===id&&e.date===date);return r.length?+r.reduce((s,e)=>s+e.amt,0).toFixed(3):null};
+  const eff=id=>{const v=man(id);return v==null?acc(id):v};
   const tp=d/nd,lab='01/'+pad(m)+' → '+pad(d)+'/'+pad(m);
-  $('#inNote').textContent='Doanh số lũy kế từ ngày 01/'+pad(m)+' đến hết ngày '+pad(d)+'/'+pad(m)+'/'+y+' của từng TDV (triệu đồng), gồm số nhập theo ngày và theo tuần. Thời gian trong tháng đã qua '+fmt(tp*100,0)+'% ('+d+'/'+nd+' ngày).';
-  const tr=(lb,sub,tg,v,dv)=>{const p=tg?v/tg:null;return `<td>${lb}${sub}</td><td>${fmt(tg,0)}</td><td>${dv?fmt(dv):'–'}</td><td><b>${fmt(v)}</b></td><td class="pct ${cls(p)}">${pctTxt(p)}</td><td>${fmt(Math.max(0,tg-v),2)}</td>`};
+  $('#inNote').textContent='Nhập tay doanh số hiện tại (lũy kế từ ngày 01/'+pad(m)+' đến hết ngày '+pad(d)+'/'+pad(m)+'/'+y+') của từng TDV, triệu đồng. Ô để trống thì web tự cộng từ số nhập theo ngày và theo tuần (số mờ trong ô). Thời gian trong tháng đã qua '+fmt(tp*100,0)+'% ('+d+'/'+nd+' ngày).';
+  const pc=(tg,v)=>{const p=tg?v/tg:null;return `<td class="pct ${cls(p)}">${pctTxt(p)}</td><td>${fmt(Math.max(0,tg-v),2)}</td>`};
   $('#tIn').innerHTML=`<thead><tr><th>Tỉnh · TDV</th><th>Chỉ tiêu tháng (tr)</th><th>DS ngày ${pad(d)}/${pad(m)} (tr)</th><th>DS hiện tại ${lab} (tr)</th><th>% HT</th><th>Còn thiếu (tr)</th></tr></thead><tbody>
-  ${list.map(t=>`<tr>${tr(`<b>${esc(t.region)}</b>`,`<br><small class="note">${esc(t.short)}</small><span class="sm">CT ${fmt(t.target,0)} · hiện tại ${fmt(acc(t.id))} · ${pctTxt(acc(t.id)/t.target)}</span>`,t.target,acc(t.id),day(t.id))}</tr>`).join('')}</tbody>
-  ${list.length>1?`<tfoot><tr>${tr('Tây Nguyên','',list.reduce((a,t)=>a+t.target,0),acc(),day())}</tr></tfoot>`:''}`;
-  $('#inSum').textContent='';return;
+  ${list.map(t=>{const v=eff(t.id),mv=man(t.id);return `<tr><td><b>${esc(t.region)}</b><br><small class="note">${esc(t.short)}</small><span class="sm">CT ${fmt(t.target,0)} · ${pctTxt(v/t.target)}${mv!=null?' · nhập tay':''}</span></td><td>${fmt(t.target,0)}</td><td>${day(t.id)?fmt(day(t.id)):'–'}</td><td><input type="number" step="0.001" data-d="${t.id}" value="${mv??''}" placeholder="≈ ${fmt(acc(t.id))}" aria-label="Doanh số hiện tại ${esc(t.region)}"></td>${pc(t.target,v)}</tr>`}).join('')}</tbody>
+  ${list.length>1?`<tfoot><tr><td>Tây Nguyên</td><td>${fmt(list.reduce((a,t)=>a+t.target,0),0)}</td><td>${day()?fmt(day()):'–'}</td><td>${fmt(list.reduce((a,t)=>a+eff(t.id),0))}</td>${pc(list.reduce((a,t)=>a+t.target,0),list.reduce((a,t)=>a+eff(t.id),0))}</tr></tfoot>`:''}`;
+  inSum();return;
  }
  if(inKind==='tuan'){
   const ym=$('#inMon').value||M,wk=weeks(ym),sel=$('#inWk');
@@ -798,7 +808,7 @@ function vNhap(){
  if(ft&&[...$('#fTdv').options].some(o=>o.value===ft))$('#fTdv').value=ft;
  const f=$('#fTdv').value;
  const list=S.entries.filter(e=>ymOf(e.date)===M&&(!f||e.tdv===f)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id)));
- const kl={ngay:'Ngày',thang:'Kế hoạch huyện',tuan:'Tổng tuần'};
+ const kl={ngay:'Ngày',thang:'Kế hoạch huyện',tuan:'Tổng tuần',ht:'DS hiện tại (nhập tay)'};
  $('#tEnt').innerHTML=`<thead><tr><th>Ngày</th><th>Loại</th><th>TDV</th><th>Địa bàn</th><th>Doanh số (tr)</th><th>Ghi chú</th><th></th></tr></thead><tbody>
  ${list.length?list.map(e=>`<tr><td>${e.kind==='thang'?mLab(ymOf(e.date)):esc(e.date.split('-').reverse().join('/'))}</td><td>${kl[e.kind]||esc(e.kind)}</td><td>${esc(T(e.tdv)?.short)}</td><td>${e.area?esc(e.area):'<i class="note">Chưa chia huyện</i>'}</td><td>${fmt(e.amt,3)}</td><td style="white-space:normal">${esc(e.note)}</td><td>${isAdm()||e.tdv===SES.tdv?`<button class="danger" data-del="${esc(e.id)}">Xóa</button>`:''}</td></tr>`).join(''):'<tr><td colspan="7" class="note">Chưa có dữ liệu trong tháng này.</td></tr>'}</tbody>`;
 }
@@ -992,7 +1002,7 @@ function moreKeys(){return isAdm()?['diaban','thang','doi','tk']:['diaban','than
 function tbCur(){if(V==='nhap')return inKind==='ht'&&!isAdm()?'ht':'nhap';return tbKeys().includes(V)?V:'more'}
 function tbSync(){
  $('#tabbar').hidden=!SES;if(!SES)return;const role=SES.role;
- if(tbRole!==role){tbRole=role;$('#tabbar').innerHTML=tbKeys().map(k=>k==='nhap'?`<button data-go="nhap" class="mid"><span class="ic">${svg('nhap')}</span>${TB_LAB.nhap}</button>`:`<button data-go="${k}">${svg(k)}${TB_LAB[k]}</button>`).join('')}
+ if(tbRole!==role){tbRole=role;$('#tabbar').innerHTML=tbKeys().map(k=>k==='nhap'?`<button data-go="nhap" class="mid" aria-label="Nhập doanh số"><span class="ic">${svg('nhap')}</span></button>`:`<button data-go="${k}">${svg(k)}${TB_LAB[k]}</button>`).join('')}
  const c=tbCur();for(const b of $('#tabbar').children){const on=b.dataset.go===c;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')}
 }
 function setKind(k){inKind=k;for(const x of $('#inSeg').children)x.setAttribute('aria-pressed',x.dataset.k===k)}
@@ -1057,6 +1067,10 @@ $('#inSave').addEventListener('click',()=>{
  if(inKind==='mt'){const ym=$('#inMon').value||M;S.wt[ym]=S.wt[ym]||{};
   document.querySelectorAll('#tIn [data-wt]').forEach(i=>{const a=S.wt[ym][i.dataset.wt]=S.wt[ym][i.dataset.wt]||[];a[+i.dataset.i]=i.value===''?null:+i.value});
   dirty=false;act(()=>API.saveCfg(),'Đã lưu mục tiêu tuần '+mLab(ym));return}
+ if(inKind==='ht'){const date=$('#inDate').value;if(!date){toast('Chọn ngày trước');return}
+  const rows=[...document.querySelectorAll('#tIn [data-d]')].map(i=>({tdv:i.dataset.d,amt:i.value.trim()===''||isNaN(parseFloat(i.value))?null:parseFloat(i.value)}));
+  if(rows.some(r=>r.amt!=null&&Math.abs(r.amt)>=100000)){toast('Doanh số nhập theo đơn vị triệu đồng (ví dụ 1,25 = 1.250.000đ)');return}
+  dirty=false;act(()=>API.saveHt(date,rows),'Đã lưu doanh số hiện tại ngày '+date.split('-').reverse().join('/'));return}
  if(inKind==='tuan'){const w=JSON.parse($('#tIn').dataset.wk||'null');if(!w){toast('Chọn tuần trước');return}
   const rows=[...document.querySelectorAll('#tIn [data-d]')].map(i=>({tdv:i.dataset.d,amt:parseFloat(i.value)||0,note:(document.querySelector(`#tIn [data-dn="${i.dataset.d}"]`)?.value||'').trim()}));
   if(rows.some(r=>Math.abs(r.amt)>=100000)){toast('Doanh số nhập theo đơn vị triệu đồng (ví dụ 1,25 = 1.250.000đ)');return}

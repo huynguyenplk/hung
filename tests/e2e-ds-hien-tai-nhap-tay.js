@@ -1,0 +1,25 @@
+const puppeteer=require('puppeteer-core'),fs=require('fs');const W=ms=>new Promise(r=>setTimeout(r,ms));const R=[];const ok=(n,c,i='')=>R.push((c?'PASS ':'FAIL ')+n+(i?' — '+i:''));
+const LIB={'chart.umd.min.js':'/tmp/t/node_modules/chart.js/dist/chart.umd.js'};
+(async()=>{const br=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const errs=[];
+async function pg(vp){const p=await (await br.createBrowserContext()).newPage();p.on('pageerror',e=>errs.push(e.message));await p.setRequestInterception(true);
+ p.on('request',r=>{const u=r.url();if(u.startsWith('http://localhost'))return r.continue();const k=Object.keys(LIB).find(k=>u.endsWith(k));if(k)return r.respond({status:200,contentType:'application/javascript',body:fs.readFileSync(LIB[k])});r.abort()});
+ await p.setViewport(vp);await p.goto('http://localhost:3000/');await W(500);return p}
+const P={width:390,height:844,deviceScaleFactor:2,isMobile:true,hasTouch:true};
+const p=await pg(P);await p.click('#lgSeg [data-r=admin]');await p.type('#lgPass','123');await p.click('#lgBtn');await W(1200);
+const setD=async d=>{await p.$eval('#inDate',(e,d)=>{e.value=d;e.dispatchEvent(new Event('change',{bubbles:true}))},d);await W(300)};
+await p.click('#tabbar [data-go=nhap]');await W(400);
+ok('Nút Nhập không còn chữ',(await p.$eval('#tabbar [data-go=nhap]',e=>e.textContent.trim()))==='');
+const r=await p.$eval('#tabbar [data-go=nhap] .ic',e=>{const a=e.getBoundingClientRect(),b=document.querySelector('#tabbar').getBoundingClientRect();return a.top>=b.top&&a.bottom<=b.bottom});ok('Nút tròn nằm gọn trong thanh',r);
+await setD('2026-12-16');await p.type('#tIn [data-d=quang]','10');await p.click('#inSave');await W(900);
+await p.$eval('#inSeg [data-k=ht]',b=>b.click());await W(400);await setD('2026-12-16');
+ok('Hiện tại có ô nhập + nút Lưu',(await p.$$('#tIn [data-d]')).length===6&&await p.$eval('#inSave',e=>e.textContent==='Lưu doanh số hiện tại'&&!!e.offsetWidth));
+ok('Ô trống hiện số tự cộng (10) làm gợi ý',await p.$eval('#tIn [data-d=quang]',e=>e.value===''&&e.placeholder==='≈ 10'));
+await p.type('#tIn [data-d=quang]','45.46');await p.type('#tIn [data-d=luu]','65.7');await p.click('#inSave');await W(1000);
+ok('Lưu xong mở lại thấy 45.46',await p.$eval('#tIn [data-d=quang]',e=>e.value)==='45.46');
+const ft=await p.$$eval('#tIn tfoot td',t=>t.map(x=>x.textContent.trim()));ok('Tây Nguyên = 45,46+65,7 = 111,16',ft[3]==='111,16',ft.join('|'));
+await p.screenshot({path:'/tmp/shots/90-ht-nhap-tay.png'});
+await p.click('#tabbar [data-go=tong]');await W(500);ok('Số nhập tay không cộng vào doanh số tháng (Tổng quan = 10)',(await p.$eval('#hNum',e=>e.textContent)).startsWith('10'),await p.$eval('#hNum',e=>e.textContent));
+await p.click('#tabbar [data-go=nhap]');await W(300);await p.$eval('#inSeg [data-k=ht]',b=>b.click());await W(300);await setD('2026-12-16');
+await p.$eval('#tIn [data-d=quang]',e=>{e.value='';e.dispatchEvent(new Event('input',{bubbles:true}))});await p.click('#inSave');await W(900);
+ok('Xóa ô thì quay về số tự cộng',await p.$eval('#tIn [data-d=quang]',e=>e.value==='')&&(await p.$$eval('#tIn tfoot td',t=>t[3].textContent.trim()))==='75,7');
+ok('Không lỗi JS',!errs.length,errs.join('|'));console.log(R.join('\n'));await br.close()})();
